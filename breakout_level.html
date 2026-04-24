@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Breakout Game</title>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<style>
+
+body{
+    margin:0;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background:linear-gradient(135deg,#141e30,#243b55);
+    font-family:Segoe UI;
+    color:white;
+}
+
+#wrapper{text-align:center;}
+
+#title{
+    font-size:32px;
+    margin-bottom:10px;
+    color:#00ffff;
+    text-shadow:0 0 15px cyan;
+}
+
+#game{
+    position:relative;
+    width:700px;
+    height:450px;
+    background:#0b0c10;
+    border:3px solid cyan;
+    box-shadow:0 0 25px cyan;
+    overflow:hidden;
+    border-radius:10px;
+}
+
+#info{
+    position:absolute;
+    top:8px;
+    left:15px;
+    font-size:18px;
+}
+
+#message{
+    position:absolute;
+    width:100%;
+    height:100%;
+    background:rgba(0,0,0,0.8);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:30px;
+}
+
+#paddle{
+    position:absolute;
+    width:120px;
+    height:15px;
+    background:linear-gradient(90deg,#00ffff,#00ff99);
+    bottom:12px;
+    border-radius:10px;
+}
+
+#ball{
+    position:absolute;
+    width:16px;
+    height:16px;
+    background:white;
+    border-radius:50%;
+}
+
+.brick{
+    position:absolute;
+    width:80px;
+    height:22px;
+    border-radius:5px;
+}
+
+button{
+    margin-top:12px;
+    padding:10px 22px;
+    font-size:16px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:linear-gradient(45deg,#ff416c,#ff4b2b);
+    color:white;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="wrapper">
+
+<div id="title">🎮 BREAKOUT GAME</div>
+
+<div id="game">
+<div id="info">Score: 0 | Level: 1</div>
+<div id="message">Click START to Play</div>
+<div id="paddle"></div>
+<div id="ball"></div>
+</div>
+
+<button id="startBtn">Start / Restart</button>
+<button id="pauseBtn">Pause</button>
+
+</div>
+
+<script>
+
+$(function(){
+
+let game=$("#game");
+let paddle=$("#paddle");
+let ball=$("#ball");
+let message=$("#message");
+
+let score,level,dx,dy,gameInterval;
+let running=false;
+let paused=false;
+let moveLeft=false;
+let moveRight=false;
+
+/* ---------- CREATE BRICKS ---------- */
+
+function createBricks(){
+
+    $(".brick").remove();
+
+    let rows=level+2;
+    let colors=["#ff4b5c","#ffb347","#ffee58","#66ff66","#00ffff","#ff66ff"];
+
+    for(let r=0;r<rows;r++){
+        for(let c=0;c<7;c++){
+            $("<div class='brick'></div>")
+            .appendTo(game)
+            .css({
+                top:50+r*28,
+                left:10+c*95,
+                background:colors[r%colors.length]
+            });
+        }
+    }
+}
+
+/* ---------- RESET BALL ---------- */
+
+function resetBall(){
+    ball.css({top:250,left:350});
+    paddle.css({left:290});
+    dx=3+level;
+    dy=-(3+level);
+}
+
+/* ---------- UPDATE INFO ---------- */
+
+function updateInfo(){
+    $("#info").text("Score: "+score+" | Level: "+level);
+}
+
+/* ---------- GAME OVER ---------- */
+
+function gameOver(){
+    running=false;
+    clearInterval(gameInterval);
+    message.show().text("GAME OVER ❌");
+}
+
+/* ---------- NEXT LEVEL ---------- */
+
+function nextLevel(){
+    level++;
+    createBricks();
+    resetBall();
+    updateInfo();
+}
+
+/* ---------- KEYBOARD CONTROL ---------- */
+
+$(document).keydown(function(e){
+    if(e.key==="ArrowLeft") moveLeft=true;
+    if(e.key==="ArrowRight") moveRight=true;
+});
+
+$(document).keyup(function(e){
+    if(e.key==="ArrowLeft") moveLeft=false;
+    if(e.key==="ArrowRight") moveRight=false;
+});
+
+/* ---------- GAME LOOP ---------- */
+
+function gameLoop(){
+
+    if(!running || paused) return;
+
+    let ballPos=ball.position();
+    let paddlePos=paddle.position();
+
+    /* Keyboard paddle movement */
+    let paddleX=paddlePos.left;
+
+    if(moveLeft) paddleX-=7;
+    if(moveRight) paddleX+=7;
+
+    if(paddleX<0)paddleX=0;
+    if(paddleX>game.width()-paddle.width())
+        paddleX=game.width()-paddle.width();
+
+    paddle.css("left",paddleX);
+
+    /* Ball movement */
+    let newX=ballPos.left+dx;
+    let newY=ballPos.top+dy;
+
+    if(newX<=0 || newX>=game.width()-ball.width())
+        dx=-dx;
+
+    if(newY<=0) dy=-dy;
+
+    if(
+        newY+ball.height()>=paddlePos.top &&
+        newX>=paddlePos.left &&
+        newX<=paddlePos.left+paddle.width()
+    ){
+        dy=-dy;
+    }
+
+    $(".brick").each(function(){
+
+        let brick=$(this);
+        let b=brick.position();
+
+        if(
+            newX+ball.width()>b.left &&
+            newX<b.left+brick.width() &&
+            newY+ball.height()>b.top &&
+            newY<b.top+brick.height()
+        ){
+            brick.remove();
+            dy=-dy;
+            score+=10;
+            updateInfo();
+        }
+    });
+
+    if($(".brick").length==0)
+        nextLevel();
+
+    if(newY>game.height())
+        gameOver();
+
+    ball.css({left:newX,top:newY});
+}
+
+/* ---------- START GAME ---------- */
+
+function startGame(){
+
+    score=0;
+    level=1;
+    paused=false;
+    running=true;
+
+    message.hide();
+
+    createBricks();
+    resetBall();
+    updateInfo();
+
+    clearInterval(gameInterval);
+    gameInterval=setInterval(gameLoop,20);
+}
+
+/* ---------- BUTTONS ---------- */
+
+$("#startBtn").click(function(){
+    startGame();
+});
+
+$("#pauseBtn").click(function(){
+
+    if(!running) return;
+
+    paused=!paused;
+
+    if(paused){
+        message.show().text("PAUSED ⏸");
+        $(this).text("Resume");
+    }
+    else{
+        message.hide();
+        $(this).text("Pause");
+    }
+});
+
+/* ---------- MOUSE CONTROL ---------- */
+
+$(document).mousemove(function(e){
+
+    if(!running || paused) return;
+
+    let x=e.pageX-game.offset().left-paddle.width()/2;
+
+    if(x<0)x=0;
+    if(x>game.width()-paddle.width())
+        x=game.width()-paddle.width();
+
+    paddle.css("left",x);
+});
+
+});
+
+</script>
+
+</body>
+</html>
